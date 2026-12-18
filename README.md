@@ -337,20 +337,87 @@ later game update allowed or banned may be judged wrong. Loading a world remains
 
 ## Building from source
 
-Needs the .NET 10 SDK.
+You only need this to change semod. To use it, download a [release](#install).
+
+### 1. Get the tools
+
+- **.NET 10 SDK**: https://dotnet.microsoft.com/download (check with `dotnet --version`, it must print `10.…`).
+- **git**.
+
+Everything else (the Steam libraries, the compiler, the whitelist) is in the repo or comes from NuGet on the
+first build.
+
+### 2. Get the code
 
 ```sh
-dotnet test                         # unit tests (the script check tests run only where the game is installed)
-./install.sh                        # Linux: build and install to ~/.local/bin/semod
-dotnet publish src/SeModPublisher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out
+git clone https://github.com/Artur-Mi/se-mod-publisher.git
+cd se-mod-publisher
 ```
 
-Releases: set `<Version>` in `src/SeModPublisher/SeModPublisher.csproj`, then push a `v*` tag
-(`git tag v0.3.0 && git push origin v0.3.0`). GitHub Actions builds both binaries and publishes the release.
+### 3. Build and test
 
-Layout: `src/SeModPublisher` the tool · `tests/` unit tests · `lib/steamworks` Steamworks.NET and Valve's
-`steam_api` libraries · `lib/whitelist` the Mod API whitelist · [FINDINGS.md](FINDINGS.md) how the game publishes
-and compiles mods, and how semod reproduces it.
+```sh
+dotnet build                 # builds the tool and the tests
+dotnet test                  # runs the unit tests
+```
+
+The script check tests only really run on a machine with Space Engineers installed; elsewhere they pass without
+checking anything.
+
+### 4. Run your build
+
+Without installing, from inside a mod repo:
+
+```sh
+dotnet run --project /path/to/se-mod-publisher/src/SeModPublisher -- status
+```
+
+Everything after `--` goes to semod (`-- publish --dry-run`, `-- check -w`…).
+
+### 5. Make an executable
+
+One self-contained file, like the release downloads (no .NET needed to run it). From the repo root:
+
+**Windows** (PowerShell or cmd):
+
+```powershell
+dotnet publish src/SeModPublisher -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o out
+```
+
+Result: `out\semod.exe`. Copy it to a folder on your `PATH`.
+
+**Linux**:
+
+```sh
+dotnet publish src/SeModPublisher -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o out
+install -m 755 out/semod ~/.local/bin/semod
+```
+
+Or, on Linux, `./install.sh` builds a smaller version that needs the .NET 10 runtime, puts it in
+`~/.local/opt/semod` and links `~/.local/bin/semod` to it. Run it again after each change.
+
+### Making a release
+
+1. Set the new version in `src/SeModPublisher/SeModPublisher.csproj`: `<Version>0.3.0</Version>`.
+2. Commit and push.
+3. Tag and push the tag:
+   ```sh
+   git tag v0.3.0
+   git push origin v0.3.0
+   ```
+
+GitHub Actions (`.github/workflows/release.yml`) then runs the tests, builds `semod-win-x64.exe` and
+`semod-linux-x64`, and publishes them as release `v0.3.0` with their checksums.
+
+### Where things are
+
+| Path | Contents |
+|---|---|
+| `src/SeModPublisher` | The tool. `Program.cs` defines the commands; `Publisher.cs` is the publish flow. |
+| `tests/SeModPublisher.Tests` | Unit tests. |
+| `lib/steamworks` | Steamworks.NET and Valve's `steam_api` libraries, one set per OS (see its README). |
+| `lib/whitelist` | The Mod API whitelist used by the script check (see its README to refresh it). |
+| `FINDINGS.md` | How the game publishes and compiles mods, and how semod reproduces it. |
 
 Not done yet: `link` (link the mod into the game's `Mods` folder), macOS, mod.io.
 

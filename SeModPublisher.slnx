@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SeModPublisher/SeModPublisher.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SeModPublisher.Tests/SeModPublisher.Tests.csproj" />
+  </Folder>
+</Solution>

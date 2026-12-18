@@ -1,0 +1,54 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>semod</AssemblyName>
+    <RootNamespace>SeModPublisher</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>0.1.0</Version>
+    <Authors>Artur Miguel</Authors>
+    <Description>Publish Space Engineers mods to the Steam Workshop through the running Steam client.</Description>
+    <!-- Release builds: one file that carries the Steam DLL, reference assemblies and whitelist (extracted on first run). -->
+    <IncludeAllContentForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(PublishSingleFile)' == 'true'">true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Steamworks.NET ships a different managed DLL per platform: pick by runtime identifier, else by build OS. -->
+    <SteamPlatform Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('win'))">win-x64</SteamPlatform>
+    <SteamPlatform Condition="'$(SteamPlatform)' == '' and '$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</SteamPlatform>
+    <SteamPlatform Condition="'$(SteamPlatform)' == ''">linux-x64</SteamPlatform>
+    <Net48RefDir>$(NuGetPackageRoot)microsoft.netframework.referenceassemblies.net48/1.0.3</Net48RefDir>
+    <SteamworksDir>$(MSBuildThisFileDirectory)../../lib/steamworks/$(SteamPlatform)</SteamworksDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="2.9.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Steamworks.NET">
+      <HintPath>$(SteamworksDir)/Steamworks.NET.dll</HintPath>
+    </Reference>
+    <None Include="$(SteamworksDir)/libsteam_api.so" Condition="'$(SteamPlatform)' == 'linux-x64'" Link="libsteam_api.so" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(SteamworksDir)/steam_api64.dll" Condition="'$(SteamPlatform)' == 'win-x64'" Link="steam_api64.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Net48Refs Include="$(Net48RefDir)/build/.NETFramework/v4.8/mscorlib.dll;$(Net48RefDir)/build/.NETFramework/v4.8/System.dll;$(Net48RefDir)/build/.NETFramework/v4.8/System.Core.dll;$(Net48RefDir)/build/.NETFramework/v4.8/System.Xml.dll;$(Net48RefDir)/build/.NETFramework/v4.8/Facades/netstandard.dll;$(Net48RefDir)/build/.NETFramework/v4.8/Facades/System.Runtime.dll;$(Net48RefDir)/build/.NETFramework/v4.8/Facades/System.Collections.dll" />
+    <None Include="@(Net48Refs)" Link="refs/net48/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../lib/whitelist/ModApiWhitelist.txt" Link="refs/ModApiWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SeModPublisher.Tests" />
+  </ItemGroup>
+
+</Project>

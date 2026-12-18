@@ -71,6 +71,27 @@ internal sealed class RepoConfig
         return new RepoConfig { RepoDir = repoDir, FilePath = path, Targets = result };
     }
 
+    /// <summary>
+    /// The target that publishes from <paramref name="branch"/>: an exact branch name beats a pattern, and a pattern
+    /// beats a target without "branch" (any branch). Ties are an error that names the candidates.
+    /// </summary>
+    public TargetConfig ForBranch(string branch)
+    {
+        static int Rank(TargetConfig t, string b) =>
+            t.Branches.Count == 0 ? 1
+            : t.Branches.Any(p => !BranchPatterns.IsPattern(p) && p == b) ? 3
+            : t.Branches.Any(p => BranchPatterns.IsPattern(p) && BranchPatterns.Matches(p, b)) ? 2
+            : 0;
+        var ranked = Targets.Values.Select(t => (t, rank: Rank(t, branch))).Where(x => x.rank > 0).ToList();
+        if (ranked.Count == 0)
+            throw new UserException($"no target publishes from branch \"{branch}\": name one ({string.Join(", ", Targets.Values.Select(t => $"{t.Name}: {(t.Branches.Count == 0 ? "any" : string.Join(", ", t.Branches))}"))})");
+        var best = ranked.Max(x => x.rank);
+        var top = ranked.Where(x => x.rank == best).Select(x => x.t.Name).ToList();
+        if (top.Count > 1)
+            throw new UserException($"branch \"{branch}\" matches several targets ({string.Join(", ", top)}): name the one to publish");
+        return Targets[top[0]];
+    }
+
     public TargetConfig Get(string name) =>
         Targets.TryGetValue(name, out var t) ? t
         : throw new UserException($"no target \"{name}\" in {FilePath} (have: {string.Join(", ", Targets.Keys)})");

@@ -7,7 +7,11 @@ var repoOption = new Option<DirectoryInfo?>("--repo", "-C")
     Recursive = true,
 };
 
-var targetArg = new Argument<string>("target") { Description = $"Target name from {RepoConfig.FileName}, e.g. main or dev" };
+var targetArg = new Argument<string?>("target")
+{
+    Description = $"Target name from {RepoConfig.FileName}, e.g. main or dev (default: the target whose branch you are on)",
+    Arity = ArgumentArity.ZeroOrOne,
+};
 var dryRun = new Option<bool>("--dry-run", "-n") { Description = "Check and show everything, upload nothing" };
 var yes = new Option<bool>("--yes", "-y") { Description = "Do not ask for confirmation" };
 var message = new Option<string?>("--message", "-m") { Description = "Text put above the commit list in the change note" };
@@ -21,14 +25,14 @@ var publish = new Command("publish", "Upload the mod to a target's Workshop item
     targetArg, dryRun, yes, message, allowDirty, anyBranch, noTag, skipCheck,
 };
 publish.SetAction((parse, _) => Run(parse, async (config, steam) =>
-    await new Publisher(config, steam, Console.Out).Publish(parse.GetValue(targetArg)!, new PublishOptions(
+    await new Publisher(config, steam, Console.Out).Publish(parse.GetValue(targetArg), new PublishOptions(
         parse.GetValue(dryRun), parse.GetValue(yes), parse.GetValue(message),
         parse.GetValue(allowDirty), parse.GetValue(anyBranch), parse.GetValue(noTag), parse.GetValue(skipCheck)))));
 
 var status = new Command("status", "Show the Steam account and every target's Workshop item");
 status.SetAction((parse, _) => Run(parse, (config, steam) => Status.Show(config, steam, Console.Out)));
 
-var checkTarget = new Argument<string?>("target") { Description = "Target whose source folder to check (default: the repo's mod folder)", Arity = ArgumentArity.ZeroOrOne };
+var checkTarget = new Argument<string?>("target") { Description = "Target whose source folder to check (default: the current branch's target)", Arity = ArgumentArity.ZeroOrOne };
 var warnings = new Option<bool>("--warnings", "-w") { Description = "Also list compiler warnings" };
 var check = new Command("check", "Compile the mod's scripts like the game does (Mod API whitelist, C# 6); needs the game installed, not Steam")
 {
@@ -40,7 +44,10 @@ check.SetAction(parse =>
     {
         var config = RepoConfig.Load(FindRepo(parse.GetValue(repoOption)));
         var name = parse.GetValue(checkTarget);
-        var source = name != null ? config.Get(name).Source : config.Targets.Values.First().Source;
+        var git = new Git(config.RepoDir);
+        var source = name != null ? config.Get(name).Source
+            : git.IsRepo() && TryForBranch(config, git.Branch()) is { } t ? t.Source
+            : config.Targets.Values.First().Source;
         var folder = Path.GetFullPath(Path.Combine(config.RepoDir, source));
         if (!Directory.Exists(folder)) throw new UserException($"mod folder not found: {folder}");
         Console.WriteLine($"Content  {folder}");
@@ -95,6 +102,12 @@ async Task<int> Run(ParseResult parse, Func<RepoConfig, SteamSession, Task<int>>
         Console.Error.WriteLine($"error: {e.Message}");
         return ExitCodes.Error;
     }
+}
+
+static TargetConfig? TryForBranch(RepoConfig config, string branch)
+{
+    try { return config.ForBranch(branch); }
+    catch (UserException) { return null; }
 }
 
 static string FindRepo(DirectoryInfo? given)

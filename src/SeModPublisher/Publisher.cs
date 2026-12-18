@@ -30,9 +30,18 @@ internal sealed class Publisher(RepoConfig config, SteamSession steam, TextWrite
 {
     readonly Git git = new(config.RepoDir);
 
-    public async Task<int> Publish(string targetName, PublishOptions options)
+    /// <param name="targetName">Null: the target that publishes from the current branch.</param>
+    public async Task<int> Publish(string? targetName, PublishOptions options)
     {
-        var target = config.Get(targetName);
+        TargetConfig target;
+        if (targetName != null) target = config.Get(targetName);
+        else
+        {
+            if (!git.IsRepo()) throw new UserException($"{config.RepoDir} is not a git repository");
+            var branch = git.Branch();
+            target = config.ForBranch(branch);
+            output.WriteLine($"(target {target.Name}, from branch {branch})");
+        }
         var plan = await BuildPlan(target, options);
         Print(plan);
         CheckScripts(plan, options);
@@ -115,7 +124,8 @@ internal sealed class Publisher(RepoConfig config, SteamSession steam, TextWrite
             Stage = stage,
             ModVersion = version,
             Metadata = ModContent.SerializeMetadata(version),
-            Tags = ModContent.BuildTags(target.Tags, stage.HasScripts),
+            // No tags configured: keep the item's categories (mod / NoScripts are worked out again).
+            Tags = ModContent.BuildTags(target.Tags.Count > 0 ? target.Tags : live?.Tags ?? [], stage.HasScripts),
             Preview = ModContent.FindPreview(source),
             // As the game: keep the live title unless one is configured.
             Title = target.Title,

@@ -82,3 +82,41 @@ public class BranchTests : IDisposable
         Assert.Empty(Pending.For(git, none, since: null));
     }
 }
+
+public class TargetForBranchTests
+{
+    static RepoConfig Config(string json) => RepoConfig.Parse("/repo", "deploy.json", json);
+
+    const string Json = """
+        { "targets": {
+            "main": { "branch": "main" },
+            "dev":  { "branch": ["dev", "feature/*"] },
+            "lava": { "branch": "feature/lava" },
+            "test": { "branch": "test-*" },
+            "exp":  { "branch": "test-*" } } }
+        """;
+
+    [Theory]
+    [InlineData("main", "main")]
+    [InlineData("dev", "dev")]
+    [InlineData("feature/hellions", "dev")]
+    [InlineData("feature/lava", "lava")] // an exact name beats dev's pattern
+    public void Picks_the_target_of_the_branch(string branch, string expected) =>
+        Assert.Equal(expected, Config(Json).ForBranch(branch).Name);
+
+    [Fact]
+    public void No_match_lists_the_targets() =>
+        Assert.Contains("main: main", Assert.Throws<UserException>(() => Config(Json).ForBranch("hotfix")).Message);
+
+    [Fact]
+    public void A_tie_asks_for_the_name() =>
+        Assert.Contains("several targets (test, exp)", Assert.Throws<UserException>(() => Config(Json).ForBranch("test-1")).Message);
+
+    [Fact]
+    public void A_target_for_any_branch_is_the_fallback()
+    {
+        var c = Config("""{ "targets": { "only": { }, "dev": { "branch": "dev" } } }""");
+        Assert.Equal("dev", c.ForBranch("dev").Name);
+        Assert.Equal("only", c.ForBranch("whatever").Name);
+    }
+}

@@ -54,9 +54,31 @@ check.SetAction(parse =>
     }
 });
 
+var initSource = new Option<string?>("--source") { Description = "The mod folder, relative to the repo (default: found: Mod/, or the repo itself)" };
+var initDev = new Option<bool>("--dev") { Description = "Also add a dev target: a new Unlisted \"<title> (Dev)\" item published from branch dev" };
+var initForce = new Option<bool>("--force") { Description = "Replace an existing deploy.json" };
+var init = new Command("init", $"Write a first {RepoConfig.FileName} for the mod repo here, from modinfo.sbmi and Steam (uploads nothing)")
+{
+    initSource, initDev, initForce,
+};
+init.SetAction(async (parse, _) =>
+{
+    try
+    {
+        var dir = parse.GetValue(repoOption) is { } d ? d.FullName : Environment.CurrentDirectory;
+        if (!Directory.Exists(dir)) throw new UserException($"folder not found: {dir}");
+        return await Init.Run(dir, new InitOptions(parse.GetValue(initSource), parse.GetValue(initDev), parse.GetValue(initForce)), Console.Out);
+    }
+    catch (UserException e)
+    {
+        Console.Error.WriteLine($"error: {e.Message}");
+        return ExitCodes.Error;
+    }
+});
+
 var root = new RootCommand("Publish Space Engineers mods to the Steam Workshop through the running Steam client (no credentials).")
 {
-    repoOption, publish, check, status,
+    repoOption, init, publish, check, status,
 };
 return await root.Parse(args).InvokeAsync();
 

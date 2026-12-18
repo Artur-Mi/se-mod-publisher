@@ -8,7 +8,7 @@
     <AssemblyName>semod</AssemblyName>
     <RootNamespace>SeModPublisher</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Artur Miguel</Authors>
     <Description>Publish Space Engineers mods to the Steam Workshop through the running Steam client.</Description>
     <!-- Release builds: one file that carries the Steam DLL, reference assemblies and whitelist (extracted on first run). -->

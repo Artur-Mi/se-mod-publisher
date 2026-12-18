@@ -33,6 +33,25 @@ internal sealed record GameInstall(string Bin64, int SeVersion)
 
     public static GameInstall Load(string bin64) => new(Path.GetFullPath(bin64), ReadSeVersion(Path.Combine(bin64, GameDll)));
 
+    /// <summary>
+    /// The game's user data folders (the ones holding Mods): SE_DATA_DIR, the native Linux one, Proton prefixes in every
+    /// Steam library, %AppData% on Windows.
+    /// </summary>
+    public static IEnumerable<string> DataFolders()
+    {
+        var found = new List<string>();
+        if (Environment.GetEnvironmentVariable("SE_DATA_DIR") is { Length: > 0 } env) found.Add(env);
+        if (OperatingSystem.IsWindows())
+            found.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SpaceEngineers"));
+        else
+        {
+            found.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "SpaceEngineers"));
+            foreach (var lib in SteamLibraries())
+                found.Add(Path.Combine(lib, "steamapps", "compatdata", "244850", "pfx", "drive_c", "users", "steamuser", "AppData", "Roaming", "SpaceEngineers"));
+        }
+        return found.Where(d => Directory.Exists(Path.Combine(d, "Mods"))).Distinct();
+    }
+
     static IEnumerable<string> SteamLibraries()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

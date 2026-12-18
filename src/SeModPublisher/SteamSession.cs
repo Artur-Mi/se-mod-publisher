@@ -82,6 +82,30 @@ internal sealed class SteamSession : IDisposable
         var result = new Dictionary<ulong, WorkshopItem>();
         if (ids.Count == 0) return result;
         var q = SteamUGC.CreateQueryUGCDetailsRequest(ids.Select(i => new PublishedFileId_t(i)).ToArray(), (uint)ids.Count);
+        foreach (var item in await RunQuery(q).ConfigureAwait(false)) result[item.Id] = item;
+        return result;
+    }
+
+    /// <summary>Every Space Engineers item the logged-in account has published (all visibilities: it is our own list).</summary>
+    public async Task<IReadOnlyList<WorkshopItem>> GetMyItems()
+    {
+        var all = new List<WorkshopItem>();
+        var account = new CSteamID(User).GetAccountID();
+        for (uint page = 1; page <= 50; page++)
+        {
+            var q = SteamUGC.CreateQueryUserUGCRequest(account, EUserUGCList.k_EUserUGCList_Published,
+                EUGCMatchingUGCType.k_EUGCMatchingUGCType_Items, EUserUGCListSortOrder.k_EUserUGCListSortOrder_CreationOrderDesc,
+                new AppId_t(SpaceEngineersAppId), new AppId_t(SpaceEngineersAppId), page);
+            var items = await RunQuery(q);
+            all.AddRange(items);
+            if (items.Count < Constants.kNumUGCResultsPerPage) break;
+        }
+        return all;
+    }
+
+    async Task<List<WorkshopItem>> RunQuery(UGCQueryHandle_t q)
+    {
+        var result = new List<WorkshopItem>();
         try
         {
             SteamUGC.SetReturnMetadata(q, true);
@@ -92,11 +116,11 @@ internal sealed class SteamSession : IDisposable
             {
                 if (!SteamUGC.GetQueryUGCResult(q, i, out var d) || d.m_eResult != EResult.k_EResultOK) continue;
                 SteamUGC.GetQueryUGCMetadata(q, i, out var meta, Constants.k_cchDeveloperMetadataMax);
-                result[d.m_nPublishedFileId.m_PublishedFileId] = new WorkshopItem(
+                result.Add(new WorkshopItem(
                     d.m_nPublishedFileId.m_PublishedFileId, d.m_rgchTitle, d.m_ulSteamIDOwner, d.m_nConsumerAppID.m_AppId,
                     FromSteam(d.m_eVisibility),
                     d.m_rgchTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-                    meta ?? "", DateTimeOffset.FromUnixTimeSeconds(d.m_rtimeUpdated), d.m_nFileSize, d.m_bBanned);
+                    meta ?? "", DateTimeOffset.FromUnixTimeSeconds(d.m_rtimeUpdated), d.m_nFileSize, d.m_bBanned));
             }
         }
         finally { SteamUGC.ReleaseQueryUGCRequest(q); }

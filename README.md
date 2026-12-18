@@ -24,6 +24,7 @@ Pushing a `v*` tag builds both binaries and publishes the release (`.github/work
 Run inside a mod repo (or pass `-C <repo>`):
 
 ```sh
+semod init [--dev]           # write a first deploy.json (finds the mod's existing Workshop items)
 semod status                 # Steam account, every target's item, what each of its branches would publish
 semod check [-w]             # compile the scripts like the game does (no Steam needed; -w lists warnings)
 semod publish dev --dry-run  # show exactly what would be sent, upload nothing
@@ -37,6 +38,21 @@ Publishing is refused when: Steam is logged in as another account than the item'
 branch than the target's, the mod folder has uncommitted changes, or the scripts do not compile in game (or cannot
 be checked because the game is not installed). Exit codes: 0 ok, 1 error, 3 refused, 4
 cancelled.
+
+## Starting in a new repo: `semod init`
+
+`init` writes `deploy.json` for the mod in the current folder and uploads nothing. It finds:
+
+- the mod folder: `Mod/`, else the repo itself if it has `Data/`, `modinfo.sbmi` or `metadata.mod`, else the one
+  mod folder below (several: pass `--source <folder>`, or run it in each mod's own repo);
+- the mod's Workshop items: in the repo's `modinfo.sbmi`, in the game's `Mods` folder (a link to this mod, or a
+  folder with the same name, `-dev` / `(Dev)` twins included) and, with Steam running, among your published items
+  with the same title. Items named "dev" become the `dev` target, the other one `main`;
+- branches: `main` (or `master`) for main, `dev` for dev.
+
+With no existing item, `main` is a new Private item created by the first publish; `--dev` adds a new Unlisted
+"<title> (Dev)" item when no dev item was found. It never replaces a `deploy.json` without `--force`. Check what it
+wrote (the notes say where each ID came from) and commit it.
 
 ## Config: `deploy.json` in the repo
 
@@ -99,7 +115,7 @@ final word.
 ## Not done yet
 
 - Creating a new item is implemented but untested.
-- `init` (write a `deploy.json` from a mod's `modinfo.sbmi`) and `link` (link the mod into the game's `Mods`).
+- `link` (link the mod into the game's `Mods`).
 - macOS; mod.io.
 
 ## Layout
